@@ -536,6 +536,16 @@
     let currentDoc = null;
     let toastTimer = null;
     let listMode = 'all';
+    let isStaticMode = false;
+    let staticDataCache = null;
+
+    async function getStaticData() {
+      if (staticDataCache) return staticDataCache;
+      const res = await fetch('./static_data.json');
+      if (!res.ok) throw new Error('Static data unavailable');
+      staticDataCache = await res.json();
+      return staticDataCache;
+    }
 
     function getStoredJson(key, fallback) {
       try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch (e) { return fallback; }
@@ -767,8 +777,14 @@
           const o = document.createElement('option'); o.value = t; o.textContent = t; trSel.appendChild(o);
         });
       } catch (e) {
-        document.getElementById('statsBadge').textContent = 'Offline';
-        showToast('Could not connect to local server.', true);
+        isStaticMode = true;
+        document.getElementById('statsBadge').textContent = 'Static Preview';
+        document.getElementById('resultsCount').textContent = 'Local drafting offline';
+        document.getElementById('resultsList').innerHTML =
+          '<div class="empty-state"><strong>Online Static Preview</strong><br/><br/>The 5,532 local templates &amp; <code>.docx</code> exporter run locally via <code>start_workbench.command</code>.<br/><br/>Use the <strong>Crosswalks</strong> and <strong>TS / AP Guide</strong> tabs above — both work fully online.</div>';
+        loadCrosswalks();
+        loadReference();
+        return;
       }
       runSearch();
       loadCrosswalks();
@@ -981,7 +997,14 @@
 
     async function loadCrosswalks() {
       try {
-        const cw = await (await fetch('/api/crosswalks')).json();
+        let cw;
+        try {
+          const res = await fetch('/api/crosswalks');
+          if (!res.ok) throw new Error('API unavailable');
+          cw = await res.json();
+        } catch (e) {
+          cw = (await getStaticData()).crosswalks;
+        }
         const renderTable = (title, cols, rows) => `
           <h3>${title}</h3>
           <div class="table-wrap">
@@ -1003,10 +1026,17 @@
 
     async function loadReference() {
       try {
-        const ref = await (await fetch('/api/reference')).json();
+        let guide;
+        try {
+          const res = await fetch('/api/reference');
+          if (!res.ok) throw new Error('API unavailable');
+          guide = (await res.json()).guide || '';
+        } catch (e) {
+          guide = (await getStaticData()).guide || '';
+        }
         document.getElementById('refContent').innerHTML = `
           <h2>Telangana (Primary) &amp; Andhra Pradesh (Secondary) Procedure Guide</h2>
-          <div class="guide-html">${renderMarkdownGuide(ref.guide || '')}</div>`;
+          <div class="guide-html">${renderMarkdownGuide(guide)}</div>`;
       } catch (e) {
         document.getElementById('refContent').innerHTML = '<div class="empty-state">Could not load reference guide.</div>';
       }
