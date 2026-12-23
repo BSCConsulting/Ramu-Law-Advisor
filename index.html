@@ -588,6 +588,12 @@
       setStoredJson('lw-recents', recents.slice(0, 25));
     }
 
+    function showStaticNotice() {
+      document.getElementById('resultsCount').textContent = 'Local drafting offline';
+      document.getElementById('resultsList').innerHTML =
+        '<div class="empty-state"><strong>Online Static Preview</strong><br/><br/>The 5,532 local templates &amp; <code>.docx</code> exporter run locally via <code>start_workbench.command</code>.<br/><br/>Use the <strong>Crosswalks</strong> and <strong>TS / AP Guide</strong> tabs above — both work fully online.</div>';
+    }
+
     function setListMode(mode) {
       listMode = mode;
       ['chipAll', 'chipFav', 'chipRecent'].forEach(id => document.getElementById(id).classList.remove('active'));
@@ -596,6 +602,7 @@
       if (mode === 'recent') document.getElementById('chipRecent').classList.add('active');
       if (mode === 'favorites') renderList(getFavorites(), 'No favorites pinned yet. Click ☆ on any template.');
       else if (mode === 'recent') renderList(getRecents(), 'No recently viewed templates yet.');
+      else if (isStaticMode) showStaticNotice();
       else runSearch();
     }
 
@@ -779,9 +786,7 @@
       } catch (e) {
         isStaticMode = true;
         document.getElementById('statsBadge').textContent = 'Static Preview';
-        document.getElementById('resultsCount').textContent = 'Local drafting offline';
-        document.getElementById('resultsList').innerHTML =
-          '<div class="empty-state"><strong>Online Static Preview</strong><br/><br/>The 5,532 local templates &amp; <code>.docx</code> exporter run locally via <code>start_workbench.command</code>.<br/><br/>Use the <strong>Crosswalks</strong> and <strong>TS / AP Guide</strong> tabs above — both work fully online.</div>';
+        showStaticNotice();
         loadCrosswalks();
         loadReference();
         return;
@@ -797,6 +802,11 @@
     }
 
     async function runSearch() {
+      if (isStaticMode) {
+        if (listMode !== 'all') setListMode('all');
+        else showStaticNotice();
+        return;
+      }
       if (listMode !== 'all') setListMode('all');
       const q = document.getElementById('qInput').value;
       const cat = document.getElementById('catSelect').value;
